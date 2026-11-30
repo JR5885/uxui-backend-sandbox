@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOGOSELL 實測沙盒｜賣家上架 → 買家下單 → 後台處理</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--brand:oklch(0.48 0.1054 262);--brand-soft:oklch(0.95 0.02 262);--bg:#EEF1F5;--surface:#fff;--muted:oklch(0.968 0.004 280);--border:oklch(0.93 0.006 280);
+--text:oklch(0.254 0.033 269);--text-2:oklch(0.42 0.028 269);--text-3:oklch(0.6 0.018 269);--red:#E5484D;--red-soft:#FDECEC;--red-d:#B42318;--green:#16A34A;--green-soft:#E7F6EC;--amber:#B45309;--amber-soft:#FEF3C7;
+--th:#6CC3C6;--th-d:#3F9EA1;--th-soft:#E6F5F5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+.num{font-variant-numeric:tabular-nums}
+/* 頂列 */
+.top{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+.top h1{font-size:17px}.top h1 small{font-weight:400;color:var(--text-3);font-size:12px;margin-left:6px}
+.seg{display:flex;gap:4px;background:var(--muted);border-radius:99px;padding:3px}
+.seg button{height:30px;padding:0 14px;border-radius:99px;border:0;background:transparent;color:var(--text-2);font-weight:500;font-size:13px}
+.seg button.on{background:var(--brand);color:#fff}
+.btn{height:34px;padding:0 14px;border-radius:99px;border:1px solid transparent;background:var(--muted);color:var(--text-2);font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.pri{background:var(--brand);color:#fff}.btn.line{background:#fff;border-color:var(--border);color:var(--text)}
+.btn.ok{background:var(--green-soft);color:#15803D}.btn.danger{background:var(--red-soft);color:var(--red-d)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.prog{flex:1;min-width:140px;display:flex;gap:3px;align-items:center}
+.prog span{flex:1;height:6px;border-radius:99px;background:var(--muted)}.prog span.d{background:var(--green)}.prog span.n{background:var(--brand)}
+.hint{max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--text-2);background:var(--amber-soft);border-radius:99px;padding:5px 12px}
+.hint b{color:var(--amber)}
+/* 版面 */
+.stage{display:grid;grid-template-columns:372px 372px minmax(520px,1fr);gap:18px;padding:18px 20px 40px;align-items:start}
+.col h2{font-size:13px;color:var(--text-2);margin:0 0 8px 4px;display:flex;align-items:center;gap:6px}
+.col h2 .who{font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px}
+.w-s{background:#FFF1E6;color:#B45309}.w-b{background:#E8F0FE;color:#2563EB}.w-a{background:var(--brand-soft);color:var(--brand)}
+.col h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--red);display:none}.col h2 .dot.on{display:inline-block;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+/* 手機 */
+.phone{width:372px;height:760px;background:#fff;border-radius:34px;border:10px solid #1F2430;box-shadow:0 14px 40px #0002;display:flex;flex-direction:column;overflow:hidden;position:relative;font-size:13.5px}
+.ph-bar{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:11px;color:#333;flex-shrink:0}
+.hd{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #eee;flex-shrink:0;background:#fff}
+.hd .bk{border:0;background:none;font-size:20px;width:28px}.hd .t{flex:1;text-align:center;font-weight:700;margin-right:28px}
+.scr{flex:1;overflow-y:auto;background:#fff;position:relative}
+.tabbar{height:54px;border-top:1px solid #eee;display:flex;justify-content:space-around;align-items:center;flex-shrink:0;font-size:11px;color:#888}
+.tabbar button{border:0;background:none;line-height:1.3;color:#888}.tabbar .on{color:var(--th-d);font-weight:700}
+.tabbar span{font-size:18px}
+.pad{padding:12px 14px}
+.sec{padding:12px 14px;border-bottom:8px solid #F3F4F6}
+.sec .tt{font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.lbl{font-size:12px;color:#666;margin:10px 0 4px}
+.inp{width:100%;height:38px;border:1px solid #ddd;border-radius:10px;padding:0 12px;outline:none;font-size:13.5px}
+.inp:focus{border-color:var(--th)}
+.err{color:var(--red-d);font-size:12px;margin-top:4px}
+.mbtn{height:42px;border-radius:12px;border:0;background:var(--th);color:#fff;font-weight:700;font-size:14px;width:100%}
+.mbtn.ghost{background:#fff;border:1.5px solid var(--th);color:var(--th-d)}
+.mbtn.gray{background:#E5E7EB;color:#374151}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.chip{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:99px;border:1px solid #ddd;font-size:12.5px;margin:0 6px 6px 0;background:#fff;cursor:pointer}
+.chip.on{border-color:var(--th);background:var(--th-soft);color:var(--th-d);font-weight:700}
+.dhead{padding:14px;color:#fff}.dhead b{display:block;font-size:15px}.dhead span{font-size:12px;opacity:.9}
+.drow{display:flex;justify-content:space-between;padding:6px 0;font-size:13px}.drow span{color:#666}.drow.tot{border-top:1px dashed #ddd;margin-top:4px;padding-top:8px}.drow.tot b{color:var(--th-d);font-size:15px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.slot{aspect-ratio:1;border-radius:8px;border:1.5px dashed #ccc;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:#999;text-align:center;cursor:pointer;padding:2px;position:relative;overflow:hidden}
+.slot.ok{border:0;background:#F2F1EE}.slot.ok span{position:absolute;bottom:2px;left:2px;right:2px;background:#fffd;border-radius:3px;color:#333}
+.slot.bad{border-color:var(--red);background:var(--red-soft)}
+.mode{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer}
+.mode.on{border-color:#534AB7;background:#EEEDFE}.mode.on.b{border-color:#0F6E56;background:#E1F5EE}
+.mode b{font-size:15px}.mode div{font-size:12px;color:#555;line-height:1.8;margin-top:4px}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f1f1f1;cursor:pointer;font-size:13px}
+.ck i{width:20px;height:20px;border-radius:6px;border:1.5px solid #ccc;display:grid;place-items:center;font-style:normal;font-size:12px;flex-shrink:0;color:#fff}
+.ck.on i{background:var(--th);border-color:var(--th)}
+.radio{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f1f1;cursor:pointer;font-size:13px}
+.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #ccc;flex-shrink:0}
+.radio.on i{border:5px solid var(--th)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px}
+.pcard{border-radius:12px;overflow:hidden;border:1px solid #eee;cursor:pointer;position:relative;background:#fff}
+.pcard.dim{opacity:.45;cursor:default}
+.pcard .im{aspect-ratio:1;background:#F2F1EE;display:grid;place-items:center}
+.pcard .in{padding:6px 8px 8px;font-size:12px}.pcard .in b{display:block;font-size:12px}.pcard .in p{color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{position:absolute;top:6px;left:6px;font-size:10px;font-weight:700;color:#fff;background:#16A34A;border-radius:5px;padding:1px 6px}
+.tag.g{background:#6B7280}
+.new{position:absolute;top:6px;right:6px;font-size:10px;font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:1px 6px}
+.note{margin:10px 14px;padding:10px 12px;border-radius:10px;background:var(--th-soft);color:#1F5F61;font-size:12.5px;line-height:1.6}
+.note.w{background:#FFF8EB;color:#92600A}.note.r{background:var(--red-soft);color:var(--red-d)}.note.g{background:var(--green-soft);color:#15803D}
+.notif{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid #eee;cursor:pointer;background:#FFF8EB}
+.notif b{display:block;font-size:13px}.notif small{font-size:11.5px;color:#888}
+.ocard{margin:10px 12px;border:1px solid #eee;border-radius:12px;padding:10px 12px;cursor:pointer}
+.ocard .h{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px}
+.opill{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px}
+.orow{display:flex;gap:10px;align-items:center}
+.oth{width:52px;height:52px;border-radius:8px;background:#F2F1EE;display:grid;place-items:center;flex-shrink:0}
+.vtl>div{display:flex;gap:10px;padding:5px 0;font-size:12.5px;color:#aaa}
+.vtl i{width:18px;height:18px;border-radius:50%;border:2px solid #ddd;display:grid;place-items:center;font-size:10px;font-style:normal;flex-shrink:0}
+.vtl .d{color:#333}.vtl .d i{background:var(--th);border-color:var(--th);color:#fff}
+.vtl .n{color:var(--th-d);font-weight:700}.vtl .n i{border-color:var(--th)}
+.vtl .x{color:var(--red-d)}.vtl .x i{background:var(--red);border-color:var(--red);color:#fff}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #eee;padding:8px 12px;display:flex;gap:8px}
+.bidtip{background:#FEF6E0;color:#92600A;font-size:12px;padding:6px 14px}
+.sheet-mask{position:absolute;inset:0;background:#0006;z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;z-index:6;max-height:86%;overflow:auto;padding:14px}
+.sheet h3{text-align:center;font-size:15px;margin-bottom:10px}
+.ptoast{position:absolute;left:50%;top:80px;transform:translateX(-50%);background:#111c;color:#fff;font-size:12.5px;padding:7px 14px;border-radius:99px;z-index:9;white-space:nowrap}
+.waitbox{padding:40px 24px;text-align:center;color:#888;line-height:1.8}
+.waitbox b{display:block;color:#333;font-size:15px;margin-bottom:4px}
+/* 後台 */
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;margin-bottom:14px}
+.card-h{display:flex;align-items:center;gap:8px;padding:12px 16px;font-weight:700;border-bottom:1px solid var(--border)}
+.card-h small{font-weight:400;color:var(--text-3);font-size:12px;margin-left:auto}
+.task{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:flex-start}
+.task:first-of-type{border-top:0}
+.task .rl{font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--brand-soft);color:var(--brand)}
+.task .bd{flex:1;min-width:0}.task .bd b{display:block}.task .bd small{display:block;color:var(--text-3);font-size:12px;margin-top:2px}
+.task .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.task input{height:30px;border:1px solid var(--border);border-radius:8px;padding:0 10px;font-size:12.5px;min-width:200px;outline:none}
+.task.hot{background:#F8FAFF;box-shadow:inset 3px 0 0 var(--brand)}
+.empty{padding:22px;text-align:center;color:var(--text-3);font-size:13px}
+.kchk{display:flex;gap:6px;flex-wrap:wrap}
+.kchk label{display:flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--border);border-radius:99px;padding:3px 10px;cursor:pointer}
+.kchk input{accent-color:var(--brand)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--text-2);font-weight:500;text-align:left;padding:8px 14px;background:#FAFBFC;border-bottom:1px solid var(--border)}
+td{padding:8px 14px;border-bottom:1px solid #F0F1F4;font-size:12.5px;vertical-align:top}
+td .m{display:block;font-size:11px;color:var(--text-3)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-g{background:var(--green-soft);color:#15803D}.p-a{background:var(--amber-soft);color:var(--amber)}.p-b{background:#E8F0FE;color:#2563EB}.p-r{background:var(--red-soft);color:var(--red-d)}.p-n{background:var(--muted);color:var(--text-2)}
+.log{max-height:280px;overflow:auto}
+.log div{display:flex;gap:10px;padding:7px 16px;border-top:1px solid #F0F1F4;font-size:12.5px}
+.log time{color:var(--text-3);font-size:11.5px;white-space:nowrap;width:58px}
+.log .w{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 6px;height:18px;line-height:18px;white-space:nowrap}
+.log .m{color:var(--text-3);font-size:11.5px;margin-left:auto;white-space:nowrap}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid #F0F1F4;font-size:12.5px}
+.chk i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;flex-shrink:0;background:var(--muted);color:var(--text-3)}
+.chk.ok i{background:var(--green);color:#fff}.chk.ng i{background:var(--red);color:#fff}
+.chk span{flex:1}.chk small{color:var(--text-3)}
+.chk button{border:0;background:none;color:var(--text-3);font-size:11.5px}
+.chk button:hover{color:var(--brand)}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%{background:#FFF6CC}100%{background:transparent}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:99px;font-size:13px;opacity:0;transition:.2s;z-index:90;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>GOGOSELL 實測沙盒<small>賣家上架 → 後台處理 → 買家下單 → 撥款</small></h1>
+  <div class="seg" id="modeSeg"></div>
+  <div class="prog" id="prog"></div>
+  <span class="hint" id="hint"></span>
+  <button class="btn line" id="reset">⏮ 重來</button>
+  <button class="btn pri" id="copy">📋 複製實測報告</button>
+</div>
+<div class="stage">
+  <div class="col"><h2><span class="who w-s">賣家 App</span>名品小舖<span class="dot" id="dotS"></span></h2><div class="phone" id="pS"></div></div>
+  <div class="col"><h2><span class="who w-b">買家 App</span>林小姐<span class="dot" id="dotB"></span></h2><div class="phone" id="pB"></div></div>
+  <div class="col"><h2><span class="who w-a">後台</span>管理後台工作台<span class="dot" id="dotA"></span></h2><div id="admin"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================ 資料 ============================ */
+const PRODUCT={A:{brand:'CHANEL',name:'Classic Flap 中號 荔枝皮 金釦',price:185000,c:'#26272B',ord:'OD26111046',sku:'JK-BG-1046',au:'AU-2611-0912',cert:'#GS-2611-0091'},
+               B:{brand:'LOUIS VUITTON',name:'Neverfull MM 老花 托特包',price:42000,c:'#6B4A2B',ord:'OD26112218',sku:'JK-BG-0877',au:'—',cert:'—'}};
+const SLOTS=['正面','皮紋材質','品牌標誌（1）','品牌標誌（2）','內標籤（正面）','內標籤（背面）','拉鍊（正面）','拉鍊（背面）'];
+const DECL=['本商品為正品','照片為本人拍攝或已取得授權','不在禁止交易品項','了解出貨錄影存證'];
+const OTHERS=[{brand:'HERMÈS',name:'Picotin 18 大象灰',price:128000,c:'#B9A48A'},{brand:'DIOR',name:'Saddle 藍色 Oblique',price:88000,c:'#2A3F66'},{brand:'GUCCI',name:'Jackie 1961',price:45000,c:'#2F3B2F'}];
+const CHECKS=[
+ ['fee','運費填超過 500 → 不能下一步','C4'],['photo','必填照片沒拍滿 → 不能下一步，缺的格子標紅','C2'],['mode','沒選上架方式 → 提示請選擇','C1'],['decl','上架聲明少勾 → 不能發布','C5'],
+ ['offer','出價低於售價 70% → 不能送出','B8'],['ctr','還價不在「買家出價～售價」之間 → 不能送出','C8'],['terms','結帳沒勾錄影條款 → 送出訂單不能按','結帳'],['cvs','選 7-11 取貨 → 運費 +60，改填取貨門市','結帳'],
+ ['amount','撥款金額 ＝ 成交價 − 10% 服務費'+'（先鑑定再 − 399）','撥款'],['sync','每一步買家、賣家、後台三邊狀態一致','全程']];
+/* ============================ 狀態 ============================ */
+let G;
+function fresh(mode){return {mode,step:0,
+  form:{fee:'',price:PRODUCT[mode].price},photos:[],choice:null,decl:new Set(),tried:{},
+  prod:'none',track:'',offer:{st:'none',o:0,c:0,deal:0},
+  order:{st:'none',ship:'home',pay:'card',terms:false,outTrack:'',paid:0},payout:'none',ticket:'none',
+  sp:'home',bp:'home',bsheet:null,ssheet:null,ofIn:'',ctIn:'',
+  logs:[],checks:{},manual:{},rej:0};}
+G=fresh('A');
+const P=()=>PRODUCT[G.mode];
+const money=n=>'NT$ '+Math.round(n).toLocaleString('en-US');
+const price=()=>G.offer.st==='ok'?G.offer.deal:P().price;
+function amounts(){const p=price(),ship=G.order.ship==='cvs'?60:0,fee=Math.round(p*0.1),au=G.mode==='A'?399:0;return {p,ship,paid:p+ship,fee,au,net:p-fee-au};}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const now=()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;};
+function log(who,act,mod){G.logs.unshift({t:now(),who,act,mod});}
+function check(k,v=true){if(G.checks[k]===undefined)G.checks[k]=v;}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200);}
+let ptS='',ptB='';
+function ptoast(side,m){if(side==='s')ptS=m;else ptB=m;draw();setTimeout(()=>{if(side==='s')ptS='';else ptB='';draw();},1600);}
+const bag=(c,s=44)=>`<svg width="${s}" height="${s*.88}" viewBox="0 0 64 56"><path d="M22 18c0-7 4-11 10-11s10 4 10 11" stroke="#9A8F7A" stroke-width="2.5" fill="none"/><rect x="10" y="18" width="44" height="32" rx="5" fill="${c}"/><rect x="28" y="28" width="8" height="6" rx="1.5" fill="#D8C49A"/></svg>`;
+/* 進度里程碑（給頂部進度條與提示） */
+function milestones(){const A=G.mode==='A';return [
+ ['賣家建立上架',G.prod!=='none'],['賣家送出'+(A?'鑑定申請':'發布'),!['none','draft'].includes(G.prod)],
+ ...(A?[['賣家寄到鑑定中心',['to_center','auth','listed','locked','sold','auth_fail','returned'].includes(G.prod)],['後台收件入庫',['auth','listed','locked','sold','auth_fail','returned'].includes(G.prod)],['後台鑑定通過・上架',['listed','locked','sold'].includes(G.prod)||G.order.st!=='none']]
+      :[['後台 AI 審核通過・上架',['listed','locked','sold'].includes(G.prod)||G.order.st!=='none']]),
+ ['買家出價／議價',G.offer.st!=='none'||G.order.st!=='none'],['買家送出訂單',G.order.st!=='none'],['買家付款',['paid','shipping','done','return_req','returning','refunded'].includes(G.order.st)],
+ [A?'後台出庫轉寄':'賣家寄出',['shipping','done','return_req','returning','refunded'].includes(G.order.st)],['買家確認收貨',G.order.st==='done'],['後台撥款',G.payout==='paid']];}
+function nextHint(){
+  const A=G.mode==='A',o=G.order.st,pr=G.prod;
+  if(pr==='auth_fail')return ['後台','倉儲把商品退回賣家'];if(pr==='returned')return ['完成','鑑定不通過分支已走完，可按「重來」換情境'];
+  if(o==='cancel')return ['完成','取消分支已走完'];if(o==='refunded')return ['完成','退貨退款分支已走完'];
+  if(G.payout==='paid')return ['完成','主線閉環完成！到右側看驗收點，按「複製實測報告」'];
+  if(pr==='none'||pr==='draft')return ['賣家','按「＋上架商品」，填資料 → 拍照 → 選上架方式 → 聲明'];
+  if(pr==='await_ship')return ['賣家','在「寄送到鑑定中心」填物流單號'];
+  if(pr==='to_center')return ['後台','倉儲：收件入庫'];if(pr==='auth')return ['後台','鑑定師：勾檢核、填備註、判定'];
+  if(pr==='ai_review')return ['後台','營運：AI 照片審核（通過或退件）'];if(pr==='photo_rej')return ['賣家','點通知「編輯照片」，重拍被退的照片'];
+  if(G.offer.st==='wait')return ['賣家','通知有新的出價 → 接受／還價／拒絕'];if(G.offer.st==='counter')return ['買家','我的議價：接受還價／拒絕／再出價'];
+  if(o==='none')return ['買家','首頁點商品 → 議價或立即購買 → 結帳'];
+  if(o==='await_pay')return ['買家','訂單頁「立即付款」（或後台模擬逾時取消）'];
+  if(o==='paid')return A?['後台','倉儲：出庫轉寄，填物流單號']:['賣家','訂單「待出貨」填物流單號'];
+  if(o==='shipping')return ['買家','確認收貨（或申請退貨）'];
+  if(o==='return_req')return ['後台','客服：同意退貨'];if(o==='returning')return A?['後台','倉儲：收回退貨入庫']:['賣家','確認收回商品'];
+  if(o==='returned_in')return ['後台','財務：退款給買家'];
+  if(o==='done')return ['後台','財務：產生轉帳檔撥款'];
+  return ['',''];
+}
+/* ============================ 賣家 App ============================ */
+function sellerScreen(){
+  const A=G.mode==='A',p=P(),am=amounts();let hd='',body='',tab=true;
+  const hdr=(t,back='home')=>`<div class="hd"><button class="bk" data-s="nav|${back}">←</button><span class="t">${t}</span></div>`;
+  switch(G.sp){
+  case 'home':{
+    hd=`<div class="hd"><span class="t" style="margin:0">我的（賣家模式）</span></div>`;
+    const notes=[];
+    if(G.offer.st==='wait')notes.push(`<div class="notif" data-s="nav|bid"><span style="font-size:20px">🔨</span><div><b>新的出價 ${money(G.offer.o)}</b>買家 林** 對「${p.brand}」出價<br><small>24 小時內回覆</small></div></div>`);
+    if(G.prod==='photo_rej')notes.push(`<div class="notif" data-s="nav|rej" style="background:var(--red-soft)"><span style="font-size:20px">⚠️</span><div><b>商品未通過審核</b>第 3、4 張品牌標誌模糊<br><small>點這裡編輯照片</small></div></div>`);
+    if(!A&&G.order.st==='paid')notes.push(`<div class="notif" data-s="nav|order"><span style="font-size:20px">📦</span><div><b>買家已付款，請 48 小時內寄出</b>直接寄給買家<br><small>點這裡填物流單號</small></div></div>`);
+    if(!A&&G.order.st==='returning')notes.push(`<div class="notif" data-s="nav|order"><span style="font-size:20px">↩️</span><div><b>買家退貨，商品寄回給你</b>收到後請確認<br><small>點這裡</small></div></div>`);
+    if(G.payout==='paid')notes.push(`<div class="notif" style="background:var(--green-soft)"><span style="font-size:20px">💰</span><div><b>已撥款 ${money(am.net)}</b>${p.ord}<br><small>剛剛</small></div></div>`);
+    body=notes.join('')+`<div class="pad"><button class="mbtn" data-s="start" ${G.prod!=='none'?'disabled':''}>＋ 上架商品</button></div>`;
+    if(G.prod!=='none'){const st=prodLabelS();body+=`<div class="sec"><div class="tt">我的商品</div><div class="orow" data-s="nav|${G.prod==='await_ship'?'send':['to_center','auth','auth_fail','returned'].includes(G.prod)?'auth':'home'}" style="cursor:pointer"><span class="oth">${bag(p.c)}</span><div style="flex:1"><b style="font-size:12.5px">${p.brand}</b><div style="font-size:12px;color:#666">${p.name}</div><span class="opill" style="background:${st[1]}18;color:${st[1]}">${st[0]}</span></div></div></div>`;}
+    if(G.offer.st!=='none'&&G.offer.st!=='wait')body+=`<div class="sec" data-s="nav|bid" style="cursor:pointer"><div class="tt">議價</div><div style="font-size:12.5px;color:#555">${{counter:`已還價 ${money(G.offer.c)}，等待買家回覆`,ok:`議價成立 ${money(G.offer.deal)}`,rejected:'已拒絕出價，維持原價販售',buyerRejected:'買家拒絕還價'}[G.offer.st]||''}</div></div>`;
+    if(G.order.st!=='none')body+=`<div class="tt" style="padding:12px 14px 0">我的銷售</div><div class="ocard" data-s="nav|order"><div class="h"><b>買家 林**</b><span class="opill" style="${orderPillS()}">${orderLabel('s')}</span></div><div class="orow"><span class="oth">${bag(p.c)}</span><div><b style="font-size:12.5px">${p.brand}</b><div style="font-size:12px;color:#666">${p.name}</div><b>${money(am.p)}</b>${G.offer.st==='ok'?' <span class="opill" style="background:#FEF3C7;color:#B45309">議價</span>':''}</div></div></div>`;
+    break;}
+  case 'l1':{tab=false;hd=hdr('新上架｜商品資訊');const v=+G.form.fee,bad=G.form.fee!==''&&v>500;
+    body=`<div class="sec"><div class="lbl" style="margin-top:0">品牌</div><input class="inp" value="${p.brand}" readonly><div class="lbl">商品名稱</div><input class="inp" value="${p.name}" readonly>
+     <div class="lbl">分類</div><input class="inp" value="包包 › 女包 › ${A?'肩背包':'手提包'}" readonly><div class="lbl">成色</div><span class="chip">全新</span><span class="chip on">近全新</span><span class="chip">良好</span>
+     <div class="lbl">售價</div><input class="inp" value="${p.price.toLocaleString()}" readonly>
+     <div class="lbl">運費（最高 500 元）</div><input class="inp" id="feeIn" inputmode="numeric" placeholder="例如 150，免運請填 0" value="${esc(G.form.fee)}">${bad?'<div class="err">運費最高 500 元</div>':''}
+     <div style="font-size:11.5px;color:#999;margin-top:6px">試試填 501，下一步應該按不了</div></div>
+     <div class="pad"><button class="mbtn" data-s="l1next" ${bad||G.form.fee===''?'disabled':''}>下一步：拍照</button></div>`;break;}
+  case 'l2':{tab=false;hd=hdr('新上架｜照片','l1');const n=G.photos.length;
+    body=`<div class="sec"><div class="tt">必填（${n}/8）${n===8?'<span class="opill" style="background:#E7F6EC;color:#15803D">完成</span>':''}</div><div class="slots">${SLOTS.map((s,i)=>{const ok=G.photos.includes(i);return `<div class="slot ${ok?'ok':G.tried.photo?'bad':''}" data-s="shot|${i}">${ok?bag(p.c,40)+`<span>${s}</span>`:'📷<br>'+s}</div>`;}).join('')}</div>
+     <div style="font-size:11.5px;color:#999;margin-top:8px">點格子＝拍一張。先少拍一張按下一步試試</div><button class="mbtn ghost" style="margin-top:8px;height:34px" data-s="shotall">一次拍完（示意）</button></div>
+     ${G.tried.photo&&n<8?'<div class="err" style="padding:0 14px">還有必填照片沒拍</div>':''}<div class="pad"><button class="mbtn" data-s="l2next">下一步</button></div>`;break;}
+  case 'l3':{tab=false;hd=hdr('新上架｜鑑定方式','l2');
+    body=`<div style="text-align:center;padding:14px"><b style="font-size:16px">要不要先鑑定？</b></div><div style="padding:0 14px">
+     <div class="mode ${G.choice==='A'?'on':''}" data-s="choose|A"><b>① 寄到鑑定中心</b><div>・平台鑑定通過才上架，商品放平台倉<br>・商品卡標「已鑑定」，附鑑定證書<br>・賣出後由平台出貨，你不用再寄</div></div>
+     <div class="mode b ${G.choice==='B'?'on':''}" data-s="choose|B"><b>② 直接上架</b><div>・發布後通過 AI 審核即上架<br>・買家下單後 48 小時內自己寄<br>・商品卡標「不需鑑定」</div></div>
+     ${G.tried.mode&&!G.choice?'<div class="err">請選擇上架方式</div>':''}${G.choice&&G.choice!==G.mode?`<div class="note w" style="margin:6px 0">這次實測情境是「${G.mode==='A'?'① 先鑑定':'② 直接上架'}」，請選 ${G.mode==='A'?'①':'②'}（要測另一條請在頂部切換）</div>`:''}</div>
+     <div class="pad"><button class="mbtn" data-s="l3next">下一步：上架聲明</button></div>`;break;}
+  case 'l4':{tab=false;hd=hdr('上架聲明','l3');
+    body=`<div class="sec">${DECL.map((d,i)=>`<div class="ck ${G.decl.has(i)?'on':''}" data-s="decl|${i}"><i>${G.decl.has(i)?'✓':''}</i><b>${d}</b></div>`).join('')}<div style="font-size:11.5px;color:#999;margin-top:8px">少勾一條，按鈕應該按不了</div></div>
+     <div class="pad"><button class="mbtn" data-s="submit" ${G.decl.size<4?'disabled':''}>${A?'送出鑑定申請':'一鍵發布'}</button></div>`;break;}
+  case 'send':{tab=false;hd=hdr('寄送到鑑定中心');
+    body=`<div class="dhead" style="background:#2563EB"><b>${G.prod==='await_ship'?'請把商品寄到鑑定中心':'已寄出，等平台收件'}</b><span>7 天內寄出，逾期申請自動取消</span></div>
+     <div class="sec"><div class="drow"><span>收件</span><b>GOGOSELL 鑑定中心（台中）</b></div><div class="drow"><span>申請編號</span><b>${p.au}</b></div>
+     ${G.prod==='await_ship'?`<div class="lbl">物流單號</div><input class="inp" id="trkIn" placeholder="例如：黑貓 9021-3345" value="${esc(G.track)}"><button class="mbtn" style="margin-top:10px" data-s="sendtrk">填寫物流單號</button>`:`<div class="drow"><span>物流單號</span><b>${esc(G.track)}</b></div>`}</div>`+authTimeline();break;}
+  case 'auth':{tab=false;hd=hdr('鑑定進度');
+    const H={to_center:['#2563EB','已寄出，等平台收件','平台收件後開始鑑定'],auth:['#7C3AED','平台鑑定中','鑑定師正在檢查商品狀況，約 1–2 個工作天'],auth_fail:['#B42318','鑑定不通過，商品退回','不會上架；商品寄回給你'],returned:['#B42318','商品已退回','黑貓 9001-8810']}[G.prod]||['#15803D','鑑定通過，已上架',`證書 ${p.cert}・商品放在平台倉`];
+    body=`<div class="dhead" style="background:${H[0]}"><b>${H[1]}</b><span>${H[2]}</span></div>`+authTimeline();break;}
+  case 'rej':{tab=false;hd=hdr('編輯照片');
+    body=`<div class="note r">第 3、4 張（品牌標誌）模糊，請重拍。其他照片不用動，編號不變。</div><div class="sec"><div class="slots">${SLOTS.map((s,i)=>{const r=(i===2||i===3)&&!G.rejFixed?.has(i);return `<div class="slot ${r?'bad':'ok'}" data-s="${r?'fix|'+i:''}">${r?'📷<br>重拍':bag(p.c,40)+`<span>${s}</span>`}</div>`;}).join('')}</div></div>
+     <div class="pad"><button class="mbtn" data-s="resubmit">送出重審</button></div>`;break;}
+  case 'bid':{tab=false;hd=hdr('議價');const o=G.offer;
+    const H={wait:['#B45309',`買家出價 ${money(o.o)}（-${Math.round((1-o.o/p.price)*100)}%）`,'請於 24 小時內回覆，逾時自動失效'],counter:['#7C3AED',`已還價 ${money(o.c)}`,'等待買家回覆'],ok:['#15803D',`議價成立 ${money(o.deal)}`,'等待買家 24 小時內下單付款'],rejected:['#6B7280','已拒絕出價','商品維持原價販售'],buyerRejected:['#6B7280','買家拒絕還價','商品維持原價販售']}[o.st]||['#6B7280','—',''];
+    const show=o.st==='ok'?o.deal:o.st==='counter'?o.c:o.o,fee=Math.round(show*0.1),au=A?399:0;
+    body=`<div class="dhead" style="background:${H[0]}"><b>${H[1]}</b><span>${H[2]}</span></div>
+     <div class="sec"><div class="tt">撥款試算</div><div class="drow"><span>售價</span><b>${money(p.price)}</b></div><div class="drow"><span>${o.st==='ok'?'成交價':o.st==='counter'?'你的還價':'買家出價'}</span><b>${money(show)}</b></div><div class="drow"><span>平台服務費 10%</span><b>−${money(fee)}</b></div>${au?`<div class="drow"><span>鑑定費</span><b>−NT$ 399</b></div>`:''}<div class="drow tot"><span>預計撥款</span><b>${money(show-fee-au)}</b></div></div>
+     ${o.st==='wait'?`<div class="bar"><button class="mbtn gray" data-s="bidrej">拒絕</button><button class="mbtn ghost" data-s="bidctr">還價</button><button class="mbtn" data-s="bidacc">接受</button></div>`:''}`;
+    if(G.ssheet==='ctr'){const v=+G.ctIn;body+=`<div class="sheet-mask" data-s="closesheet"></div><div class="sheet"><h3>還價</h3><div class="drow"><span>售價</span><b>${money(p.price)}</b></div><div class="drow"><span>買家出價</span><b>${money(o.o)}</b></div>
+      <div class="lbl">你的還價</div><input class="inp" id="ctIn" inputmode="numeric" placeholder="介於買家出價與售價之間" value="${esc(G.ctIn)}">${G.tried.ctrBad?`<div class="err">還價需高於 ${money(o.o)} 且低於 ${money(p.price)}</div>`:''}
+      ${v?`<div style="font-size:12px;color:#666;margin-top:6px">成交後預計撥款 ${money(v-Math.round(v*0.1)-(A?399:0))}</div>`:''}<div style="font-size:11.5px;color:#999;margin-top:6px">試試填比買家出價低的金額</div>
+      <div class="row2" style="margin-top:12px"><button class="mbtn ghost" data-s="closesheet">取消</button><button class="mbtn" data-s="ctrsend">送出還價</button></div></div>`;}
+    break;}
+  case 'order':{tab=false;hd=hdr('訂單詳情');const st=G.order.st;
+    const head={await_pay:['#B45309','等待買家付款','剩 23:41:08'],paid:[A?'#2563EB':'#B45309',A?'平台出貨中，你不用寄':'請在 48 小時內出貨',A?'商品在平台倉':'直接寄給買家'],shipping:['#0E7490','等待買家確認收貨',G.order.outTrack],done:['#15803D','交易完成',G.payout==='paid'?`💰 已撥款 ${money(am.net)}`:'等待平台撥款'],cancel:['#6B7280','訂單已取消','買家逾時未付款，商品繼續在架上'],return_req:['#B42318','買家申請退貨','客服處理中'],returning:['#B42318','退貨處理中',A?'商品退回平台倉後重新上架':'商品寄回給你'],returned_in:['#B42318','退貨處理中','等待平台退款給買家'],refunded:['#6B7280','退貨完成','已退款給買家']}[st];
+    body=`<div class="dhead" style="background:${head[0]}"><b>${head[1]}</b><span>${esc(head[2])}</span></div>
+     ${!A&&st==='paid'?`<div class="sec"><div class="tt">寄給買家</div><div class="drow"><span>收件</span><b>依寄件單（隱藏個資）</b></div><div class="lbl">物流單號</div><input class="inp" id="outIn" placeholder="例如：7-11 交貨便 F9921034" value="${esc(G.order.outTrack)}"><button class="mbtn" style="margin-top:10px" data-s="sship">填寫物流單號</button></div>`:''}
+     ${!A&&st==='returning'?`<div class="pad"><button class="mbtn" data-s="sgotback">我已收回商品</button></div>`:''}
+     <div class="sec"><div class="tt">撥款明細</div><div class="drow"><span>成交價</span><b>${money(am.p)}</b></div><div class="drow"><span>平台服務費（10%）</span><b>−${money(am.fee)}</b></div>${am.au?'<div class="drow"><span>鑑定費</span><b>−NT$ 399</b></div>':''}<div class="drow tot"><span>${['cancel','refunded'].includes(st)?'撥款':'預計撥款'}</span><b>${['cancel','refunded'].includes(st)?'不撥款（訂單取消／退貨）':money(am.net)}</b></div></div>
+     <div class="sec"><div class="drow"><span>訂單編號</span><b>${p.ord}</b></div><div class="drow"><span>買家</span><b>林**</b></div></div>`;break;}
+  }
+  const tb=tab?`<div class="tabbar"><button>🏠<br>首頁</button><button>🔍<br>搜尋</button><button data-s="start" style="width:44px;height:44px;border-radius:50%;background:var(--th);color:#fff;font-size:24px" ${G.prod!=='none'?'disabled':''}>＋</button><button>🔔<br>通知</button><button class="on">👤<br>我的</button></div>`:'';
+  return `<div class="ph-bar"><b>9:41</b><span>📶 🔋</span></div>${hd}<div class="scr">${body}</div>${tb}${ptS?`<div class="ptoast">${ptS}</div>`:''}`;
+}
+function authTimeline(){const st=G.prod,T=G.track||'—';const r=[['送出鑑定申請','11/24 10:02','d'],['賣家寄出',st==='await_ship'?'等你寄出':T,st==='await_ship'?'n':'d'],['平台收件',['auth','listed','locked','sold','auth_fail','returned'].includes(st)?'已收件':'',st==='to_center'?'n':['auth','listed','locked','sold','auth_fail','returned'].includes(st)?'d':''],
+  [st==='auth_fail'||st==='returned'?'鑑定不通過':'鑑定中',st==='auth'?'進行中':st==='auth_fail'||st==='returned'?'五金刻印與正品不符':['listed','locked','sold'].includes(st)?'A 級・正品':'',st==='auth'?'n':st==='auth_fail'||st==='returned'?'x':['listed','locked','sold'].includes(st)?'d':''],
+  [st==='auth_fail'||st==='returned'?'商品退回':'鑑定通過・上架',st==='returned'?'黑貓 9001-8810':['listed','locked','sold'].includes(st)?'已上架':'',st==='auth_fail'?'n':st==='returned'||['listed','locked','sold'].includes(st)?'d':'']];
+  return `<div class="sec"><div class="tt">鑑定進度</div><div class="vtl">${r.map(x=>`<div class="${x[2]}"><i>${x[2]==='d'?'✓':x[2]==='x'?'✕':''}</i><div><b>${x[0]}</b><div style="font-size:11.5px">${esc(x[1])}</div></div></div>`).join('')}</div></div>`;}
+function prodLabelS(){return {draft:['草稿','#6B7280'],await_ship:['待寄送鑑定','#2563EB'],to_center:['寄送中','#2563EB'],auth:['鑑定中','#7C3AED'],listed:['上架中','#15803D'],locked:['已有人下單','#B45309'],sold:['已售出','#6B7280'],auth_fail:['鑑定不通過','#B42318'],returned:['已退回','#B42318'],ai_review:['審核中','#B45309'],photo_rej:['未通過審核','#B42318']}[G.prod]||['—','#6B7280'];}
+const ORDER_LABEL={await_pay:'待付款',paid:'待出貨',shipping:'待收貨',done:'已完成',cancel:'取消',return_req:'退貨／退款',returning:'退貨／退款',returned_in:'退貨／退款',refunded:'退貨／退款'};
+const ORDER_COLOR={待付款:'#B45309',待出貨:'#2563EB',待收貨:'#0E7490',已完成:'#15803D',取消:'#6B7280','退貨／退款':'#B42318'};
+function orderLabel(){return ORDER_LABEL[G.order.st]||'—';}
+function orderPillS(){const c=ORDER_COLOR[orderLabel()]||'#6B7280';return `background:${c}18;color:${c}`;}
+/* ============================ 買家 App ============================ */
+function buyerScreen(){
+  const A=G.mode==='A',p=P(),am=amounts(),listed=['listed'].includes(G.prod)||(G.prod==='locked'&&G.order.st==='none');let hd='',body='',tab=true;
+  const hdr=(t,back='home')=>`<div class="hd"><button class="bk" data-b="nav|${back}">←</button><span class="t">${t}</span></div>`;
+  switch(G.bp){
+  case 'home':{hd=`<div class="hd"><b style="color:var(--th-d)">GOGOSELL</b><div style="flex:1;height:32px;border-radius:99px;background:#f3f4f6;font-size:12.5px;color:#999;display:flex;align-items:center;padding:0 12px">🔍 搜尋品牌、商品</div></div>`;
+    const notes=[];
+    if(G.offer.st==='counter')notes.push(`<div class="notif" data-b="nav|bid"><span style="font-size:20px">🔨</span><div><b>賣家還價 ${money(G.offer.c)}</b>請於 24 小時內回覆<br><small>點這裡</small></div></div>`);
+    if(G.offer.st==='ok'&&G.order.st==='none')notes.push(`<div class="notif" data-b="nav|bid" style="background:var(--green-soft)"><span style="font-size:20px">✅</span><div><b>議價成立 ${money(G.offer.deal)}</b>請於 24 小時內付款<br><small>點這裡去結帳</small></div></div>`);
+    if(G.offer.st==='rejected')notes.push(`<div class="notif" data-b="nav|prod" style="background:#F3F4F6"><span style="font-size:20px">🙅</span><div><b>賣家拒絕了你的出價</b>可用原價購買<br><small>點這裡看商品</small></div></div>`);
+    if(G.order.st==='shipping')notes.push(`<div class="notif" data-b="nav|order"><span style="font-size:20px">🚚</span><div><b>商品已寄出</b>${esc(G.order.outTrack)}<br><small>收到後請確認收貨</small></div></div>`);
+    body=notes.join('')+`<div style="display:flex;gap:14px;padding:10px 14px;font-size:13px;border-bottom:1px solid #eee;overflow-x:auto"><b style="color:var(--th-d)">推薦</b><span>包包</span><span>配件</span><span>手錶</span><span>珠寶</span><span>服飾</span></div>
+     <div class="pgrid">${(G.prod!=='none'&&!['draft','await_ship','to_center','auth','auth_fail','returned','ai_review','photo_rej'].includes(G.prod)?[{...p,me:1}]:[]).concat(OTHERS).map(x=>`<div class="pcard ${x.me?'':'dim'}" ${x.me?'data-b="nav|prod"':''}>${x.me?`<span class="tag ${A?'':'g'}">${A?'已鑑定':'不需鑑定'}</span>`:'<span class="tag">放心買</span>'}${x.me?'<span class="new">實測</span>':''}<div class="im">${bag(x.c,70)}</div><div class="in"><b>${x.brand}</b><p>${x.name}</p><b>${money(x.price)}</b></div></div>`).join('')}</div>
+     ${G.prod==='none'||['draft','await_ship','to_center','auth','ai_review','photo_rej'].includes(G.prod)?'<div class="note">實測商品還沒上架，等賣家上架、後台審核／鑑定通過後，這裡會出現「實測」商品卡。</div>':''}
+     ${G.order.st!=='none'?`<div class="pad"><button class="mbtn ghost" data-b="nav|order">我的購買：${orderLabel()} ›</button></div>`:''}`;break;}
+  case 'prod':{tab=false;hd=hdr('商品');const sold=['sold','locked'].includes(G.prod)&&G.order.st!=='none';
+    body=`<div style="aspect-ratio:1.1;background:#F2F1EE;display:grid;place-items:center;position:relative">${bag(p.c,180)}<span class="tag ${A?'':'g'}" style="font-size:12px">${A?'已鑑定':'不需鑑定'}</span></div>
+     <div class="pad"><b style="font-size:15px">${p.brand}</b><p style="font-weight:300;margin:4px 0">${p.name}</p><div style="font-size:18px;font-weight:700">${money(p.price)}</div></div>
+     <div class="pad" style="border-top:8px solid #f3f4f6;font-size:13px;color:#555;line-height:1.9">成色：近全新（A 級）<br>附件：盒、袋、卡</div>
+     ${A?`<div class="note g"><b>放心買・已通過平台鑑定</b><br>證書 ${p.cert}・由平台出貨</div>`:'<div class="note" style="background:#F3F4F6;color:#374151"><b>不需鑑定商品</b><br>賣家直接寄出，無平台鑑定證書</div>'}
+     <div style="position:sticky;bottom:0;background:#fff;border-top:1px solid #eee">${G.offer.st==='wait'||G.offer.st==='counter'?'<div class="bidtip">🔨 你已出價，等待結果中</div>':'<div class="bidtip">🔨 議價成立後 24 小時內付款</div>'}
+      <div style="display:flex;gap:8px;padding:8px 12px">${sold?'<button class="mbtn gray" disabled>已售出</button>':`<button class="mbtn ghost" data-b="offer" ${['wait','counter','ok'].includes(G.offer.st)?'disabled':''}>議價</button><button class="mbtn" data-b="buy">${G.offer.st==='ok'?'以議價價購買':'立即購買'}</button>`}</div></div>`;
+    if(G.bsheet==='offer'){const v=+G.ofIn,min=Math.ceil(p.price*0.7/100)*100;body+=`<div class="sheet-mask" data-b="closesheet"></div><div class="sheet"><h3>議價</h3><div class="drow"><span>售價</span><b>${money(p.price)}</b></div>
+      <div class="lbl">你的出價</div><input class="inp" id="ofIn" inputmode="numeric" placeholder="輸入金額" value="${esc(G.ofIn)}">${v?`<div style="font-size:12px;color:#666;margin-top:4px">比售價低 ${Math.round((1-v/p.price)*100)}%</div>`:''}
+      ${G.tried.offerBad?`<div class="err">出價需介於 ${money(min)} 與 ${money(p.price-100)} 之間</div>`:''}
+      <div style="margin-top:8px">${[95,90,85].map(q=>`<span class="chip" data-b="offq|${q}">${100-q}% off・${money(Math.round(p.price*q/10000)*100)}</span>`).join('')}</div>
+      <div style="font-size:11.5px;color:#777;line-height:1.7;background:#f6f6f6;border-radius:8px;padding:8px 10px;margin-top:8px">・出價不得低於售價 70%（試試填 ${money(Math.round(p.price*0.6/100)*100)}）<br>・賣家 24 小時內未回覆，出價自動失效<br>・議價成立後請於 24 小時內付款</div>
+      <div class="row2" style="margin-top:12px"><button class="mbtn ghost" data-b="closesheet">取消</button><button class="mbtn" data-b="offsend">送出出價</button></div></div>`;}
+    break;}
+  case 'bid':{tab=false;hd=hdr('我的議價');const o=G.offer;
+    const H={wait:['#B45309','等待賣家回覆',`你出價 ${money(o.o)}`],counter:['#7C3AED',`賣家還價 ${money(o.c)}`,'請於 24 小時內回覆'],ok:['#15803D',`議價成立 ${money(o.deal)}`,'請於 24 小時內付款'],rejected:['#6B7280','賣家拒絕出價','可用原價購買'],buyerRejected:['#6B7280','你拒絕了還價','可用原價購買']}[o.st]||['#6B7280','—',''];
+    body=`<div class="dhead" style="background:${H[0]}"><b>${H[1]}</b><span>${H[2]}</span></div>
+     <div class="sec"><div class="drow"><span>售價</span><b>${money(p.price)}</b></div><div class="drow"><span>你的出價</span><b>${money(o.o)}</b></div>${o.c?`<div class="drow"><span>賣家還價</span><b>${money(o.c)}</b></div>`:''}${o.st==='ok'?`<div class="drow tot"><span>成交價</span><b>${money(o.deal)}</b></div>`:''}</div>
+     ${o.st==='counter'?`<div class="bar"><button class="mbtn gray" data-b="crej">拒絕</button><button class="mbtn ghost" data-b="reoffer">再出價</button><button class="mbtn" data-b="cacc">接受還價</button></div>`:''}
+     ${o.st==='ok'&&G.order.st==='none'?`<div class="pad"><button class="mbtn" data-b="buy">前往結帳</button></div>`:''}`;break;}
+  case 'checkout':{tab=false;hd=hdr('結帳','prod');const K=G.order;
+    body=`<div class="sec"><div class="orow"><span class="oth">${bag(p.c)}</span><div><b style="font-size:12.5px">${p.brand}</b> <span class="opill" style="background:${A?'#16A34A':'#6B7280'};color:#fff">${A?'已鑑定':'不需鑑定'}</span><div style="font-size:12px;color:#666">${p.name}</div><b>${money(am.p)}</b></div></div><div class="note" style="margin:10px 0 0">${A?'✓ 已通過平台鑑定，由平台出貨':'未經平台鑑定，由賣家直接寄出'}</div></div>
+     <div class="sec"><div class="tt">運送方式</div><div class="radio ${K.ship==='home'?'on':''}" data-b="ship|home"><i></i><div style="flex:1">宅配到府</div><b>免運</b></div><div class="radio ${K.ship==='cvs'?'on':''}" data-b="ship|cvs"><i></i><div style="flex:1">7-11 取貨</div><b>NT$ 60</b></div>
+      ${K.ship==='home'?'<div class="lbl">收件人</div><input class="inp" value="林小姐"><div class="lbl">手機</div><input class="inp" value="0912-***-678"><div class="lbl">地址</div><input class="inp" value="台中市西屯區 ○○路 ○○ 號">':'<div class="lbl">取貨門市</div><input class="inp" value="7-11 台中市政門市（點選更換）">'}</div>
+     <div class="sec"><div class="tt">付款方式</div>${[['card','信用卡（綠界）'],['atm','ATM 轉帳'],['cvs','超商代碼']].map(([k,n])=>`<div class="radio ${K.pay===k?'on':''}" data-b="pay|${k}"><i></i>${n}</div>`).join('')}</div>
+     <div class="sec"><div class="tt">付款明細</div>${G.offer.st==='ok'?`<div class="drow"><span>原價</span><b style="text-decoration:line-through;color:#999">${money(p.price)}</b></div>`:''}<div class="drow"><span>${G.offer.st==='ok'?'議價成交價':'商品金額'}</span><b>${money(am.p)}</b></div><div class="drow"><span>運費</span><b>${am.ship?money(am.ship):'免運'}</b></div><div class="drow tot"><span>實付金額</span><b>${money(am.paid)}</b></div>
+      <div class="ck ${K.terms?'on':''}" data-b="terms" style="border:0"><i>${K.terms?'✓':''}</i><div><b>我同意出貨與開箱錄影條款</b><div style="font-size:11.5px;color:#999">必勾，才能送出訂單（先不勾按按看）</div></div></div>
+      <button class="mbtn" data-b="place" style="${K.terms?'':'opacity:.45'}">送出訂單</button></div>`;break;}
+  case 'order':{tab=false;hd=hdr('訂單詳情');const st=G.order.st;
+    const head={await_pay:['#B45309','等待你付款','⏰ 請於 23:41:08 內付款，逾時自動取消'],paid:['#2563EB',A?'等待平台出貨':'等待賣家出貨',A?'商品已在平台倉（已鑑定），平台 24 小時內出貨':'此商品不需鑑定，賣家將於 48 小時內寄出'],shipping:['#0E7490','商品配送中',G.order.outTrack],done:['#15803D','交易完成',A?`附鑑定證書 ${p.cert}`:'感謝你的購買'],cancel:['#6B7280','訂單已取消','逾時未付款，系統自動取消'],return_req:['#B42318','退貨申請中','客服處理中'],returning:['#B42318','退貨處理中',A?'請把商品寄回平台':'請把商品寄回賣家'],returned_in:['#B42318','退款處理中','預計 3–5 個工作天'],refunded:['#6B7280','已退款',money(am.paid)]}[st];
+    body=`<div class="dhead" style="background:${head[0]}"><b>${head[1]}</b><span>${esc(head[2])}</span></div>
+     <div class="sec"><div class="tt">付款明細</div><div class="drow"><span>${G.offer.st==='ok'?'議價成交價':'商品金額'}</span><b>${money(am.p)}</b></div><div class="drow"><span>運費</span><b>${am.ship?money(am.ship):'免運'}</b></div><div class="drow tot"><span>實付金額</span><b>${money(am.paid)}</b></div></div>
+     <div class="sec"><div class="drow"><span>訂單編號</span><b>${p.ord}</b></div><div class="drow"><span>付款方式</span><b>${{card:'信用卡（綠界）',atm:'ATM 轉帳',cvs:'超商代碼'}[G.order.pay]}</b></div><div class="drow"><span>運送</span><b>${G.order.ship==='home'?'宅配':'7-11 取貨'}</b></div></div>
+     ${st==='await_pay'?`<div class="bar"><button class="mbtn" data-b="pay">立即付款</button></div>`:''}
+     ${st==='shipping'?`<div class="bar"><button class="mbtn gray" data-b="return">申請退貨</button><button class="mbtn" data-b="confirm">確認收貨</button></div>`:''}`;break;}
+  }
+  const tb=tab?`<div class="tabbar"><button class="on">🏠<br>首頁</button><button>▦<br>分類</button><button>🛒<br>購物車</button><button data-b="nav|${G.order.st!=='none'?'order':'home'}">👤<br>我的</button></div>`:'';
+  return `<div class="ph-bar"><b>9:41</b><span>📶 🔋</span></div>${hd}<div class="scr">${body}</div>${tb}${ptB?`<div class="ptoast">${ptB}</div>`:''}`;
+}
+/* ============================ 後台 ============================ */
+function tasks(){const A=G.mode==='A',p=P(),am=amounts(),T=[];
+  const t=(role,title,mod,desc,acts,extra='')=>T.push({role,title,mod,desc,acts,extra});
+  if(G.prod==='ai_review')t('營運','AI 照片審核：'+p.brand+' '+p.name,'官方商城 › 內容／文案審核','AI 已檢查：無聯絡方式、無 QR code、無他站浮水印',[['審核通過・上架','pri','a_aiok'],['照片退件（第 3、4 張）','danger','a_airej']]);
+  if(G.prod==='to_center')t('倉儲','收件入庫：'+p.au,'訂單系統 › 倉儲物流模組',`賣家物流 ${G.track}`,[['收件入庫・上架位 A-03-21','pri','a_in']]);
+  if(G.prod==='auth')t('鑑定師','鑑定：'+p.brand+' '+p.name,'訂單系統 › 鑑定品檢模組','勾完檢核表並填備註才能送出判定',[['鑑定通過','pri','a_pass'],['鑑定不通過','danger','a_fail']],`<div class="kchk">${['外觀工藝','五金刻印','內裡走線','序號／晶片'].map((x,i)=>`<label><input type="checkbox" data-kc="${i}" ${G.kc&&G.kc.has(i)?'checked':''}>${x}</label>`).join('')}</div><input id="authNote" placeholder="鑑定備註（必填）" style="margin-top:8px" value="${esc(G.authNote||'')}">`);
+  if(G.prod==='auth_fail')t('倉儲','退回賣家：'+p.au,'訂單系統 › 倉儲物流模組','鑑定不通過，商品寄回賣家',[['出庫退回（黑貓 9001-8810）','pri','a_back']]);
+  if(G.order.st==='await_pay')t('系統','訂單 '+p.ord+' 待付款','訂單系統 › 交易訂單模組','買家 24 小時內未付款會自動取消',[['模擬：付款逾時，自動取消','line','a_timeout']]);
+  if(A&&G.order.st==='paid')t('倉儲','出庫轉寄：'+p.ord,'訂單系統 › 倉儲物流模組','商品在平台倉，平台出貨，賣家不用寄',[['出庫轉寄','pri','a_out']],`<input id="outTrk" placeholder="物流單號" value="黑貓 9021-5520">`);
+  if(G.order.st==='return_req')t('客服','退貨申請：'+p.ord,'客服模組 › 客服回復模組','買家鑑賞期內申請退貨，已上傳開箱錄影',[['同意退貨','pri','a_cs_ok']]);
+  if(A&&G.order.st==='returning')t('倉儲','收回退貨入庫：'+p.ord,'訂單系統 › 倉儲物流模組','商品回平台倉後重新上架',[['收回入庫・重新上架','pri','a_rin']]);
+  if(G.order.st==='returned_in')t('財務','退款給買家：'+money(am.paid),'財務模組 › 金流對帳','到綠界後台退刷後補記',[['已退款，補記','pri','a_refund']]);
+  if(G.order.st==='done'&&G.payout!=='paid')t('財務','撥款給賣家：'+money(am.net),'財務模組 › 價金託管與清分',`成交價 ${money(am.p)} − 服務費 ${money(am.fee)}${am.au?' − 鑑定費 399':''}`,[['產生轉帳檔・確認撥款','pri','a_payout']]);
+  return T;}
+function rows(){const A=G.mode==='A',p=P(),am=amounts(),o=G.order.st;const R=[];
+  const pill=(t,c)=>`<span class="pill p-${c}">${t}</span>`;
+  const prodMap={none:['—','n'],draft:['草稿','n'],await_ship:['待鑑定（不公開）','a'],to_center:['待鑑定（不公開）','a'],auth:['待鑑定（不公開）','a'],listed:['上架中・'+(A?'已鑑定':'不需鑑定'),'g'],locked:['鎖單中','a'],sold:['已售出・下架','n'],auth_fail:['鑑定不通過','r'],returned:['鑑定不通過','r'],ai_review:['AI 審核中','a'],photo_rej:['照片退件','r']};
+  R.push(['官方商城 › 商品管理模組',p.sku,pill(...prodMap[G.prod])]);
+  if(A&&G.prod!=='none'&&G.prod!=='draft'){const au={await_ship:['待賣家寄件','a'],to_center:['待開箱入庫','b'],auth:['鑑定作業中','a'],auth_fail:['鑑定不通過退回','r'],returned:['鑑定不通過退回','r']}[G.prod]||['鑑定通過','g'];R.push(['訂單系統 › 鑑定品檢模組',p.au,pill(...au)]);}
+  if(A&&['to_center','auth','listed','locked','sold','auth_fail','returned'].includes(G.prod)){const w=G.prod==='to_center'?['待入庫','b']:G.prod==='returned'?['已退回賣家','n']:G.prod==='auth_fail'?['待出庫（退回）','a']:['shipping','done'].includes(o)?['已出庫','n']:o==='returning'?['待收回','a']:['在庫 A-03-21','g'];R.push(['訂單系統 › 倉儲物流模組','IN-'+p.ord.slice(2),pill(...w)]);}
+  if(G.offer.st!=='none')R.push(['會員資料模組 › 議價紀錄',`出價 ${money(G.offer.o)}${G.offer.c?' / 還價 '+money(G.offer.c):''}`,pill({wait:'等待賣家',counter:'等待買家',ok:'成立 '+money(G.offer.deal),rejected:'賣家拒絕',buyerRejected:'買家拒絕'}[G.offer.st],G.offer.st==='ok'?'g':['rejected','buyerRejected'].includes(G.offer.st)?'n':'a')]);
+  if(o!=='none'){const m={await_pay:['待付款','a'],paid:['待發貨','b'],shipping:['轉寄買家'+(A?'':'（賣家直寄）'),'b'],done:['已完成','g'],cancel:['已取消','n'],return_req:['退貨申請中','r'],returning:['退貨中','r'],returned_in:['退貨中','r'],refunded:['已取消（退貨）','n']}[o];R.push(['訂單系統 › 交易訂單模組',p.ord+'・'+money(am.paid),pill(...m)]);}
+  if(!['none','await_pay','cancel'].includes(o)){R.push(['財務模組 › 金流對帳',`綠界 ${money(am.paid)}`,pill(o==='refunded'?'退款對帳':'已自動平帳',o==='refunded'?'r':'g')]);
+    R.push(['財務模組 › 價金託管與清分','ST-'+p.ord.slice(2),pill(G.payout==='paid'?'已撥款 '+money(am.net):o==='done'?'可撥款 '+money(am.net):o==='refunded'?'已退款':'託管中 '+money(am.p),G.payout==='paid'?'g':o==='refunded'?'n':'b')]);}
+  if(o==='done')R.push(['財務模組 › 稅務與發票管理','AB-'+p.ord.slice(2),pill('已開立 '+money(am.fee+am.au),'g')]);
+  if(['return_req','returning','returned_in','refunded'].includes(o))R.push(['客服模組 › 客服回復模組','T-'+p.ord.slice(2),pill(o==='refunded'?'已結案':'處理中',o==='refunded'?'n':'a')]);
+  return R;}
+function adminScreen(){const T=tasks(),R=rows();
+  const W={賣家:'w-s',買家:'w-b',後台:'w-a',系統:'w-a'};
+  return `<div class="card"><div class="card-h">⚡ 後台待辦<small>${T.length?T.length+' 件要處理':'目前沒有後台待辦'}</small></div>
+   ${T.map(t=>`<div class="task hot"><span class="rl">${t.role}</span><div class="bd"><b>${t.title}</b><small>${t.mod}｜${t.desc}</small>${t.extra?'<div style="margin-top:8px">'+t.extra+'</div>':''}<div class="acts">${t.acts.map(a=>`<button class="btn sm ${a[1]}" data-a="${a[2]}">${a[0]}</button>`).join('')}</div></div></div>`).join('')||`<div class="empty">現在輪到：<b>${nextHint()[0]}</b>・${nextHint()[1]}</div>`}</div>
+  <div class="card"><div class="card-h">🗂 後台資料（這張實測單在各模組的樣子）</div><table><thead><tr><th>模組 › 頁面</th><th>單號／內容</th><th>狀態</th></tr></thead><tbody>${R.map(r=>`<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><div class="card-h">✅ 驗收點<small>試過會自動打勾，也可手動標</small></div>${CHECKS.map(([k,t,ref])=>{const v=G.manual[k]??G.checks[k];return `<div class="chk ${v===true?'ok':v===false?'ng':''}"><i>${v===true?'✓':v===false?'✗':''}</i><span>${t}</span><small>${ref}</small><button data-m="${k}|1">通過</button><button data-m="${k}|0">不通過</button></div>`;}).join('')}</div>
+  <div class="card"><div class="card-h">🧾 操作紀錄（Audit Log）<small>${G.logs.length} 筆</small></div><div class="log">${G.logs.map(l=>`<div><time>${l.t}</time><span class="w ${W[l.who.split('・')[0]]||'w-a'}">${l.who}</span><span>${l.act}</span><span class="m">${l.mod}</span></div>`).join('')||'<div style="color:var(--text-3)">還沒有操作</div>'}</div></div>`;}
+/* ============================ 繪製 ============================ */
+function draw(){
+  const fs=document.activeElement&&document.activeElement.id,pos=document.activeElement&&document.activeElement.selectionStart;
+  $('#pS').innerHTML=sellerScreen();$('#pB').innerHTML=buyerScreen();$('#admin').innerHTML=adminScreen();
+  $('#modeSeg').innerHTML=[['A','① 先鑑定再上架・CHANEL'],['B','② 不需鑑定・LV']].map(m=>`<button class="${G.mode===m[0]?'on':''}" data-mode="${m[0]}">${m[1]}</button>`).join('');
+  const M=milestones(),firstOpen=M.findIndex(x=>!x[1]);$('#prog').innerHTML=M.map((m,i)=>`<span class="${m[1]?'d':i===firstOpen?'n':''}" title="${m[0]}"></span>`).join('');
+  const h=nextHint();$('#hint').innerHTML=`下一步：<b>${h[0]}</b>　${h[1]}`;
+  $('#dotS').classList.toggle('on',h[0]==='賣家');$('#dotB').classList.toggle('on',h[0]==='買家');$('#dotA').classList.toggle('on',h[0]==='後台');
+  if(fs){const n=document.getElementById(fs);if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}
+}
+/* ============================ 事件 ============================ */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const md=t.closest('[data-mode]');if(md){if(G.logs.length&&!confirm('切換情境會清空這次實測，確定？'))return;G=fresh(md.dataset.mode);draw();return;}
+  const s=t.closest('[data-s]');if(s&&s.dataset.s)return sAct(...s.dataset.s.split('|'));
+  const b=t.closest('[data-b]');if(b)return bAct(...b.dataset.b.split('|'));
+  const a=t.closest('[data-a]');if(a)return aAct(a.dataset.a);
+  const kc=t.closest('[data-kc]');if(kc){G.kc=G.kc||new Set();kc.checked?G.kc.add(+kc.dataset.kc):G.kc.delete(+kc.dataset.kc);return;}
+  const m=t.closest('[data-m]');if(m){const [k,v]=m.dataset.m.split('|');G.manual[k]=v==='1';draw();return;}
+});
+document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
+  if(id==='feeIn'){G.form.fee=v.replace(/\D/g,'');if(+G.form.fee>500)check('fee');draw();}
+  if(id==='ofIn'){G.ofIn=v.replace(/\D/g,'');G.tried.offerBad=false;draw();}
+  if(id==='ctIn'){G.ctIn=v.replace(/\D/g,'');G.tried.ctrBad=false;draw();}
+  if(id==='trkIn')G.track=v;if(id==='outIn')G.order.outTrack=v;if(id==='authNote')G.authNote=v;});
+function sAct(a,x){const A=G.mode==='A',p=P();
+  switch(a){
+  case 'nav':G.sp=x;G.ssheet=null;break;
+  case 'start':if(G.prod!=='none')return;G.prod='draft';G.sp='l1';log('賣家','建立上架草稿 '+p.sku,'官方商城 › 商品管理模組');break;
+  case 'l1next':if(G.form.fee===''||+G.form.fee>500){check('fee');return;}G.sp='l2';break;
+  case 'shot':{const i=+x;if(!G.photos.includes(i))G.photos.push(i);break;}
+  case 'shotall':G.photos=[0,1,2,3,4,5,6,7];break;
+  case 'l2next':if(G.photos.length<8){G.tried.photo=true;check('photo');break;}G.sp='l3';break;
+  case 'choose':G.choice=x;break;
+  case 'l3next':if(!G.choice){G.tried.mode=true;check('mode');break;}if(G.choice!==G.mode)break;G.sp='l4';break;
+  case 'decl':{const i=+x;G.decl.has(i)?G.decl.delete(i):G.decl.add(i);if(G.decl.size<4&&G.decl.size>0)check('decl');break;}
+  case 'submit':if(G.decl.size<4){check('decl');return;}
+    if(A){G.prod='await_ship';G.sp='send';log('賣家','送出鑑定申請 '+p.au,'訂單系統 › 鑑定品檢模組');}
+    else{G.prod='ai_review';G.sp='home';log('賣家','一鍵發布 '+p.sku+' → AI 審核中','官方商城 › 內容／文案審核');}break;
+  case 'sendtrk':if(!G.track.trim()){ptoast('s','請輸入物流單號');return;}G.prod='to_center';log('賣家','填寫寄鑑物流 '+G.track,'訂單系統 › 倉儲物流模組');ptoast('s','已寄出，等平台收件');break;
+  case 'fix':G.rejFixed=G.rejFixed||new Set();G.rejFixed.add(+x);break;
+  case 'resubmit':if(!G.rejFixed||G.rejFixed.size<2){ptoast('s','還有被退的照片沒換');return;}G.prod='ai_review';G.sp='home';G.rejFixed=null;log('賣家','重拍第 3、4 張送出重審（編號不變）','官方商城 › 內容／文案審核');break;
+  case 'bidacc':G.offer.st='ok';G.offer.deal=G.offer.o;log('賣家','接受出價 '+money(G.offer.o)+'，議價成立','會員資料模組 › 議價紀錄');ptoast('s','議價成立');break;
+  case 'bidrej':G.offer.st='rejected';log('賣家','拒絕出價','會員資料模組 › 議價紀錄');break;
+  case 'bidctr':G.ssheet='ctr';G.ctIn=String(Math.round((G.offer.o+p.price)/2/100)*100);break;
+  case 'closesheet':G.ssheet=null;break;
+  case 'ctrsend':{const v=+G.ctIn;if(!v||v<=G.offer.o||v>=p.price){G.tried.ctrBad=true;check('ctr');break;}G.offer.st='counter';G.offer.c=v;G.ssheet=null;log('賣家','還價 '+money(v),'會員資料模組 › 議價紀錄');ptoast('s','已送出還價');break;}
+  case 'sship':if(!G.order.outTrack.trim()){ptoast('s','請輸入物流單號');return;}G.order.st='shipping';log('賣家','直接寄給買家 '+G.order.outTrack,'訂單系統 › 交易訂單模組');ptoast('s','已出貨');break;
+  case 'sgotback':G.order.st='returned_in';G.prod='listed';log('賣家','確認收回退貨商品','訂單系統 › 交易訂單模組');break;
+  }
+  draw();}
+function bAct(a,x){const A=G.mode==='A',p=P();
+  switch(a){
+  case 'nav':G.bp=x;G.bsheet=null;break;
+  case 'offer':G.bsheet='offer';G.ofIn='';G.tried.offerBad=false;break;
+  case 'reoffer':G.bp='prod';G.bsheet='offer';G.ofIn='';G.offer.st='none';break;
+  case 'offq':G.ofIn=String(Math.round(p.price*+x/10000)*100);G.tried.offerBad=false;break;
+  case 'closesheet':G.bsheet=null;break;
+  case 'offsend':{const v=+G.ofIn;if(!v||v<p.price*0.7||v>=p.price){G.tried.offerBad=true;check('offer');break;}G.offer={st:'wait',o:v,c:0,deal:0};G.bsheet=null;G.bp='bid';log('買家','出價 '+money(v)+'（-'+Math.round((1-v/p.price)*100)+'%）','會員資料模組 › 議價紀錄');ptoast('b','已送出出價');break;}
+  case 'cacc':G.offer.st='ok';G.offer.deal=G.offer.c;log('買家','接受還價 '+money(G.offer.c)+'，議價成立','會員資料模組 › 議價紀錄');ptoast('b','議價成立');break;
+  case 'crej':G.offer.st='buyerRejected';log('買家','拒絕還價','會員資料模組 › 議價紀錄');break;
+  case 'buy':G.bp='checkout';G.order.terms=false;break;
+  case 'ship':G.order.ship=x;if(x==='cvs')check('cvs');break;
+  case 'pay':if(x){G.order.pay=x;break;}
+    G.order.st='paid';G.prod='sold';log('買家','付款完成 '+money(amounts().paid)+'（'+{card:'信用卡',atm:'ATM',cvs:'超商代碼'}[G.order.pay]+'）','財務模組 › 金流對帳');log('系統','金流自動平帳、款項進託管','財務模組 › 價金託管與清分');ptoast('b','付款成功');break;
+  case 'terms':G.order.terms=!G.order.terms;break;
+  case 'place':if(!G.order.terms){check('terms');ptoast('b','請先勾選錄影條款');return;}
+    G.order.st='await_pay';G.prod='locked';G.bp='order';log('買家','送出訂單 '+p.ord+'（'+money(amounts().paid)+'）','訂單系統 › 交易訂單模組');break;
+  case 'confirm':G.order.st='done';log('買家','確認收貨','訂單系統 › 交易訂單模組');log('系統',`價金清分：服務費 ${money(amounts().fee)}${A?'、鑑定費 399':''} → 可撥款 ${money(amounts().net)}；開立發票`,'財務模組 › 價金託管與清分');break;
+  case 'return':G.order.st='return_req';log('買家','鑑賞期內申請退貨','客服模組 › 客服回復模組');break;
+  }
+  draw();}
+function aAct(a){const A=G.mode==='A',p=P(),am=amounts();
+  switch(a){
+  case 'a_aiok':G.prod='listed';log('後台・營運','AI 照片審核通過 → 上架 '+p.sku,'官方商城 › 內容／文案審核');toast('已上架，買家首頁出現實測商品');break;
+  case 'a_airej':G.prod='photo_rej';G.rej++;log('後台・營運','照片退件（第 3、4 張）','官方商城 › 內容／文案審核');break;
+  case 'a_in':G.prod='auth';log('後台・倉儲','收件入庫，上架位 A-03-21','訂單系統 › 倉儲物流模組');break;
+  case 'a_pass':case 'a_fail':{const n=(G.authNote||'').trim();if(!G.kc||G.kc.size<4){toast('請先勾完 4 項檢核');return;}if(!n){toast('鑑定備註為必填');return;}
+    if(a==='a_pass'){G.prod='listed';log('後台・鑑定師','鑑定通過（'+n+'），證書 '+p.cert+'，自動上架','訂單系統 › 鑑定品檢模組');toast('已上架，買家首頁出現實測商品');}
+    else{G.prod='auth_fail';log('後台・鑑定師','鑑定不通過（'+n+'）','訂單系統 › 鑑定品檢模組');}
+    G.kc=null;G.authNote='';break;}
+  case 'a_back':G.prod='returned';log('後台・倉儲','出庫退回賣家 黑貓 9001-8810','訂單系統 › 倉儲物流模組');break;
+  case 'a_timeout':G.order.st='cancel';G.prod='listed';log('系統','逾時未付款，自動取消；商品繼續上架','訂單系統 › 交易訂單模組');break;
+  case 'a_out':{const v=($('#outTrk')||{}).value||'黑貓 9021-5520';G.order.outTrack=v;G.order.st='shipping';log('後台・倉儲','出庫轉寄 '+v,'訂單系統 › 倉儲物流模組');break;}
+  case 'a_cs_ok':G.order.st='returning';log('後台・客服','同意退貨','客服模組 › 客服回復模組');break;
+  case 'a_rin':G.order.st='returned_in';G.prod='listed';log('後台・倉儲','收回退貨入庫，重新上架','訂單系統 › 倉儲物流模組');break;
+  case 'a_refund':G.order.st='refunded';log('後台・財務','退款 '+money(am.paid)+' 給買家','財務模組 › 金流對帳');break;
+  case 'a_payout':G.payout='paid';log('後台・財務','產生轉帳檔，撥款 '+money(am.net),'財務模組 › 價金託管與清分');
+    const exp=am.p-Math.round(am.p*0.1)-(A?399:0);check('amount',Math.round(am.net)===exp);check('sync');toast('撥款完成，閉環結束！');break;
+  }
+  draw();}
+$('#reset').onclick=()=>{if(G.logs.length&&!confirm('清空這次實測，重新開始？'))return;G=fresh(G.mode);draw();};
+$('#copy').onclick=()=>{const p=P(),am=amounts();
+  const L=[`【GOGOSELL 實測報告】${new Date().toLocaleString('zh-TW')}`,`情境：${G.mode==='A'?'① 先鑑定再上架':'② 不需鑑定直接上架'}　商品：${p.brand} ${p.name}　訂單：${p.ord}`,
+   `成交價 ${money(am.p)}${G.offer.st==='ok'?'（議價，原價 '+money(p.price)+'）':''}　買家實付 ${money(am.paid)}　撥款 ${money(am.net)}`,'',
+   '■ 驗收點',...CHECKS.map(([k,t,r])=>{const v=G.manual[k]??G.checks[k];return `${v===true?'✓':v===false?'✗':'－'} ${t}（${r}）`;}),'',
+   '■ 操作紀錄（時間序）',...G.logs.slice().reverse().map(l=>`${l.t}　[${l.who}] ${l.act}　｜${l.mod}`)];
+  const txt=L.join('\n');const ok=()=>toast('實測報告已複製');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok).catch(()=>fb(txt,ok));else fb(txt,ok);};
+function fb(t,ok){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){toast('請手動複製');}ta.remove();}
+draw();
+</script>
+</body>
+</html>
